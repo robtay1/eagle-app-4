@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>THE EAGLE HAS LANDED</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<style>
+body {margin:0;background:black;color:white;font-family:-apple-system;text-align:center;}
+#map {height:60vh;}
+.info {font-size:20px;margin:8px;}
+#score {font-size:40px;margin:10px;}
+button {width:90%;padding:15px;margin:8px;border:none;border-radius:10px;background:#00c46a;color:white;font-size:18px;}
+</style>
+</head>
+
+<body>
+
+<h2>🦅 THE EAGLE HAS LANDED</h2>
+
+<div id="map"></div>
+
+<div class="info" id="distance">Distance: --</div>
+<div class="info" id="club">Club: --</div>
+<div id="score">Score: 0</div>
+
+<button onclick="addShot()">+ Shot</button>
+<button onclick="removeShot()">- Shot</button>
+
+<script>
+let score = localStorage.getItem("score") || 0;
+
+function updateScore(){
+  document.getElementById("score").innerText = "Score: " + score;
+  localStorage.setItem("score", score);
+}
+updateScore();
+
+let pinLat = 51.505;
+let pinLng = -0.09;
+
+let map = L.map('map').setView([pinLat, pinLng], 15);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19
+}).addTo(map);
+
+let pin = L.marker([pinLat, pinLng]).addTo(map);
+let userMarker;
+let shots = [];map.on('click', function(e){
+  pinLat = e.latlng.lat;
+  pinLng = e.latlng.lng;
+  pin.setLatLng(e.latlng);
+});
+let shotLine;
+function getDistance(lat1, lon1, lat2, lon2){
+  let R = 6371e3;
+  let φ1 = lat1 * Math.PI/180;
+  let φ2 = lat2 * Math.PI/180;
+  let Δφ = (lat2-lat1) * Math.PI/180;
+  let Δλ = (lon2-lon1) * Math.PI/180;
+
+  let a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
+          Math.cos(φ1) * Math.cos(φ2) *
+          Math.sin(Δλ/2) * Math.sin(Δλ/2);
+
+  let c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return R * c;
+}
+
+function getClub(d){
+  if (d > 200) return "Driver";
+  if (d > 170) return "3 Wood";
+  if (d > 150) return "5 Iron";
+  if (d > 130) return "7 Iron";
+  if (d > 100) return "9 Iron";
+  if (d > 60) return "Wedge";
+  return "Putter";
+}
+
+if (navigator.geolocation){
+  navigator.geolocation.watchPosition(pos=>{
+    let lat = pos.coords.latitude;
+    let lng = pos.coords.longitude;
+
+    if (userMarker) map.removeLayer(userMarker);
+    userMarker = L.marker([lat, lng]).addTo(map);
+
+    let dist = getDistance(lat, lng, pinLat, pinLng);
+    let yards = Math.round(dist * 1.09361);
+
+    document.getElementById("distance").innerText = "Distance: " + yards + " yds";
+    document.getElementById("club").innerText = "Club: " + getClub(yards);
+
+    map.setView([lat, lng]);
+  });
+}
+
+function addShot(){
+  if(userMarker){
+    let pos = userMarker.getLatLng();
+
+    shots.push(pos);
+
+    if(shotLine) map.removeLayer(shotLine);
+
+    shotLine = L.polyline(shots, {
+      color: 'yellow',
+      weight: 4
+    }).addTo(map);
+
+    score++;
+    updateScore();
+  } else {
+    alert("Waiting for GPS...");
+  }
+}
+}
+
+function removeShot(){
+  if(score > 0) score--;
+  updateScore();
+}
+</script>
+
+</body>
+</html>
